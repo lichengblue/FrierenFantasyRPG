@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>芙麗蓮的魔法紀元幻想RPG</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cinzel: ['Cinzel', 'serif'],
+                        noto: ['Noto Serif TC', 'serif'],
+                    },
+                    colors: {
+                        parchment: { light: '#f4eccf', DEFAULT: '#e7dbb2', dark: '#1c160c', deep: '#0f0b06' },
+                        gold: { light: '#ffe596', DEFAULT: '#d4af37', dark: '#aa820a' }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Noto Serif TC', serif; background-color: #0f0b06; color: #e7dbb2; overflow: hidden; user-select: none; }
+        .font-header { font-family: 'Cinzel', 'Noto Serif TC', serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f0b06; }
+        ::-webkit-scrollbar-thumb { background: #aa820a; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+        .parchment-bg {
+            background-color: #1c160c;
+            background-image: radial-gradient(circle at center, #2a2010 0%, #1c160c 70%, #0f0b06 100%);
+            position: relative;
+        }
+        .parchment-bg::before {
+            content: ""; position: absolute; inset: 0; opacity: 0.04; pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+        
+        /* 🎨 新增進階動畫與特效 */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-8px); } 100% { transform: translateY(0px); } }
+        .animate-float { animation: float 4s ease-in-out infinite; }
+
+        @keyframes pulse-glow { 0% { filter: drop-shadow(0 0 5px rgba(212,175,55,0.4)); } 50% { filter: drop-shadow(0 0 15px rgba(212,175,55,0.8)); } 100% { filter: drop-shadow(0 0 5px rgba(212,175,55,0.4)); } }
+        .animate-pulse-glow { animation: pulse-glow 2.5s infinite; }
+        
+        /* 毛玻璃面板特效 */
+        .glass-panel { 
+            background: rgba(15, 11, 6, 0.75); 
+            backdrop-filter: blur(8px); 
+            border: 1px solid rgba(212, 175, 55, 0.15); 
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+        .text-glow { text-shadow: 0 0 10px rgba(212, 175, 55, 0.8); }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" crossorigin></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.5/babel.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext, useMemo, useRef } = React;
+
+        // ==========================================
+        // 核心資料庫 (第二階段：注入完整世界觀設定)
+        // ==========================================
+        const GAME_ITEMS = {
+            // 武器類
+            w_iron_sword: { id: "w_iron_sword", name: "鐵劍", desc: "基礎金屬劍。", cost: 100, type: "weapon", statBonus: { atk: 15 } },
+            w_silver_sword: { id: "w_silver_sword", name: "銀劍", desc: "對魔物特攻的純銀長劍。", cost: 350, type: "weapon", statBonus: { atk: 30 } },
+            w_magic_staff: { id: "w_magic_staff", name: "魔導杖", desc: "基礎法杖。", cost: 250, type: "weapon", statBonus: { int: 20, atk: 5 } },
+            w_rune_staff: { id: "w_rune_staff", name: "符文杖", desc: "高階法杖。", cost: 800, type: "weapon", statBonus: { int: 50, atk: 10 } },
+            w_great_axe: { id: "w_great_axe", name: "巨斧", desc: "重型武器。", cost: 600, type: "weapon", statBonus: { atk: 45 } },
+            // 防具類
+            a_leather: { id: "a_leather", name: "皮甲", desc: "輕便的獸皮防具。", cost: 120, type: "armor", statBonus: { def: 10 } },
+            a_chain: { id: "a_chain", name: "鎖甲", desc: "標準金屬防具。", cost: 300, type: "armor", statBonus: { def: 25 } },
+            a_heavy: { id: "a_heavy", name: "重甲", desc: "極致物理防禦。", cost: 700, type: "armor", statBonus: { def: 50, agi: -5 } },
+            a_robe: { id: "a_robe", name: "魔導袍", desc: "提升魔法抵抗。", cost: 450, type: "armor", statBonus: { def: 20, maxMp: 30 } },
+            // 飾品類
+            acc_magic_ring: { id: "acc_magic_ring", name: "魔力戒指", desc: "微幅提升魔法威力的指環。", cost: 500, type: "accessory", statBonus: { int: 15 } },
+            acc_def_amulet: { id: "acc_def_amulet", name: "防禦護符", desc: "形成微小護盾的護身符。", cost: 400, type: "accessory", statBonus: { def: 15 } },
+            acc_spd_badge: { id: "acc_spd_badge", name: "速度徽章", desc: "提升戰鬥反應速度。", cost: 400, type: "accessory", statBonus: { agi: 20 } },
+            acc_ancient_core: { id: "acc_ancient_core", name: "古代核心", desc: "全能力提升。", cost: 2000, type: "accessory", statBonus: { atk: 10, def: 10, int: 10, agi: 10 } },
+            // 魔法書 (技能學習)
+            bk_fire: { id: "bk_fire", name: "火球術書", desc: "閱讀後掌握火系魔法。", cost: 500, type: "consumable", effect: "learn", val: "fireball" },
+            bk_heal: { id: "bk_heal", name: "治癒術書", desc: "閱讀後掌握治癒魔法。", cost: 500, type: "consumable", effect: "learn", val: "heal" },
+            // 消耗品與素材
+            potion_hp: { id: "potion_hp", name: "高純度瑪那藥水", desc: "瞬間回補 100 點 HP。", cost: 50, type: "consumable", effect: "heal_hp", val: 100 },
+            mat_herb: { id: "mat_herb", name: "野地草藥", desc: "森林中採集的藥草。", cost: 15, type: "material" },
+            mat_fish: { id: "mat_fish", name: "新鮮河魚", desc: "釣到的魚。", cost: 30, type: "material" },
+            mat_relic: { id: "mat_relic", name: "古代硬幣", desc: "遺跡中的失落貨幣。", cost: 80, type: "material" },
+            mat_ice: { id: "mat_ice", name: "萬年冰晶", desc: "凍原特有的魔法晶體。", cost: 150, type: "material" }
+        };
+
+        const MAP_NODES = [
+            { id: "town", title: "瓦倫起始城", desc: "旅途的起點。", status: "safe", x: 10, y: 50 },
+            { id: "nature", title: "無綠語森林", desc: "森林狼王盤踞。可採集草藥。", status: "danger", bossId: "boss_wolf", gatherItem: "mat_herb", x: 25, y: 30 },
+            { id: "mine", title: "斷嶺山脈", desc: "石像守衛徘徊。可釣魚。", status: "danger", bossId: "boss_golem", gatherItem: "mat_fish", x: 40, y: 70 },
+            { id: "ruin", title: "遺忘聖域", desc: "鏡像惡魔掌控。可探索遺跡。", status: "danger", bossId: "boss_demon", gatherItem: "mat_relic", x: 55, y: 20 },
+            { id: "military", title: "鋼壁王城", desc: "魔導軍團長猛攻。", status: "danger", bossId: "boss_commander", gatherItem: "mat_herb", x: 70, y: 60 },
+            { id: "ice", title: "凍息荒原", desc: "冰霜古龍出沒。可採集冰晶。", status: "danger", bossId: "boss_dragon", gatherItem: "mat_ice", x: 85, y: 30 },
+            { id: "final", title: "終焉裂界", desc: "魔族統帥 Aura。", status: "danger", bossId: "boss_aura", gatherItem: "mat_relic", x: 90, y: 80 }
+        ];
+
+        const ENEMIES = {
+            mob_skeleton: { id: "mob_skeleton", name: "遊蕩的魔骸", title: "小怪", hp: 60, maxHp: 60, atk: 12, expReward: 20, goldReward: 15 },
+            mob_bandit: { id: "mob_bandit", name: "荒野盜賊", title: "小怪", hp: 100, maxHp: 100, atk: 20, expReward: 40, goldReward: 35 },
+            
+            // 💀 BOSS 強化設定 (加入開場對話與專屬大招)
+            boss_wolf: { id: "boss_wolf", name: "森林狼王", title: "REGION BOSS", hp: 250, maxHp: 250, atk: 25, expReward: 200, goldReward: 300, 
+                introText: "愚蠢的人類，竟敢踏入我的領地...", ultName: "撕裂狂爪", ultRate: 0.2 },
+            boss_golem: { id: "boss_golem", name: "石像守衛", title: "REGION BOSS", hp: 600, maxHp: 600, atk: 45, expReward: 500, goldReward: 600, 
+                introText: "入侵者...排除...啟動殲滅模式...", ultName: "大地崩裂", ultRate: 0.25 },
+            boss_demon: { id: "boss_demon", name: "鏡像惡魔", title: "REGION BOSS", hp: 1200, maxHp: 1200, atk: 75, expReward: 1000, goldReward: 1200, 
+                introText: "來看看你內心深處最恐懼的樣貌吧！", ultName: "靈魂尖嘯", ultRate: 0.25 },
+            boss_commander: { id: "boss_commander", name: "魔導軍團長", title: "REGION BOSS", hp: 2500, maxHp: 2500, atk: 120, expReward: 2500, goldReward: 3000, 
+                introText: "能走到這裡算你有點本事，但王城的鋼壁不是你能突破的！", ultName: "毀滅魔砲 Zoltraak", ultRate: 0.3 },
+            boss_dragon: { id: "boss_dragon", name: "冰霜古龍", title: "REGION BOSS", hp: 5000, maxHp: 5000, atk: 200, expReward: 5000, goldReward: 6000, 
+                introText: "吼——！！凡人，化為永恆的冰雕吧！", ultName: "絕對零度吐息", ultRate: 0.35 },
+            boss_aura: { id: "boss_aura", name: "阿烏拉", title: "FINAL BOSS", hp: 9999, maxHp: 9999, atk: 350, expReward: 10000, goldReward: 10000, 
+                introText: "芙莉蓮...這一次，我的魔力絕對在你之上！服從我吧！", ultName: "服從天平", ultRate: 0.4 }
+        };
+
+        const QUEST_DB = [
+            { id: "q1", title: "狼群清除", desc: "在無綠語森林進行探索，清除 3 次小怪。", type: "explore", targetRegion: "nature", req: 3, exp: 100, gold: 150 },
+            { id: "q2", title: "草藥收集", desc: "繳交 5 株野地草藥。", type: "collect", targetId: "mat_herb", req: 5, exp: 80, gold: 200 },
+            { id: "q3", title: "狼王討伐", desc: "擊敗森林狼王。", type: "kill", targetId: "boss_wolf", req: 1, exp: 300, gold: 500 },
+            { id: "q4", title: "岩怪清除", desc: "在斷嶺山脈探索 3 次。", type: "explore", targetRegion: "mine", req: 3, exp: 150, gold: 250 },
+            { id: "q5", title: "盜賊剿滅", desc: "在斷嶺山脈擊敗 3 次小怪。", type: "explore", targetRegion: "mine", req: 3, exp: 200, gold: 300 },
+            { id: "q6", title: "石像守衛", desc: "擊碎失控的古代石像。", type: "kill", targetId: "boss_golem", req: 1, exp: 600, gold: 800 },
+            { id: "q7", title: "古代符文", desc: "繳交 3 個古代硬幣。", type: "collect", targetId: "mat_relic", req: 3, exp: 300, gold: 500 },
+            { id: "q8", title: "遺跡探索", desc: "在遺忘聖域探索 5 次。", type: "explore", targetRegion: "ruin", req: 5, exp: 400, gold: 600 },
+            { id: "q9", title: "鏡像惡魔", desc: "驅逐鏡像惡魔。", type: "kill", targetId: "boss_demon", req: 1, exp: 1200, gold: 1500 },
+            { id: "q10", title: "魔法犯罪", desc: "在王城周邊探索 3 次。", type: "explore", targetRegion: "military", req: 3, exp: 500, gold: 600 },
+            { id: "q11", title: "結界修復", desc: "擊敗魔導軍團長。", type: "kill", targetId: "boss_commander", req: 1, exp: 2500, gold: 3000 },
+            { id: "q12", title: "冰晶採集", desc: "繳交 3 塊萬年冰晶。", type: "collect", targetId: "mat_ice", req: 3, exp: 800, gold: 1000 },
+            { id: "q13", title: "冰龍討伐", desc: "討伐冰霜古龍。", type: "kill", targetId: "boss_dragon", req: 1, exp: 5000, gold: 6000 },
+            { id: "q14", title: "終焉偵查", desc: "在終焉裂界探索 5 次。", type: "explore", targetRegion: "final", req: 5, exp: 1500, gold: 2000 },
+            { id: "q15", title: "阿烏拉戰役", desc: "擊敗魔族將領阿烏拉。", type: "kill", targetId: "boss_aura", req: 1, exp: 10000, gold: 10000 }
+        ];
+
+        const generateUid = () => Math.random().toString(36).substr(2, 9);
+
+        // 📖 主線劇情與對話劇本庫
+        const STORY_DB = {
+            intro: [
+                { speaker: "系統聲音", text: "歡迎來到《芙莉蓮的魔法紀元幻想RPG》。這個世界正遭受魔王軍餘黨的侵略..." },
+                { speaker: "芙莉蓮", text: "又是新的旅程呢。欣梅爾，如果是你的話會怎麼做呢？" },
+                { speaker: "芙莉蓮", text: "總之，先去前面的城鎮酒館看看有沒有委託吧。" }
+            ],
+            boss_wolf_pre: [
+                { speaker: "芙莉蓮", text: "這片森林的魔力流動很紊亂，看來有什麼危險的東西佔據了這裡。" },
+                { speaker: "森林狼王", text: "（低吼）...擅闖者...撕碎..." },
+                { speaker: "芙莉蓮", text: "看來不解決牠是過不去了，準備戰鬥。" }
+            ],
+            boss_aura_pre: [
+                { speaker: "阿烏拉", text: "芙莉蓮，沒想到妳竟然能活著走到這裡。妳以為妳那點魔力能贏過我嗎？" },
+                { speaker: "芙莉蓮", text: "阿烏拉，妳這個活了五百年的大魔族..." },
+                { speaker: "芙莉蓮", text: "阿烏拉，自裁吧。" }
+            ]
+        };
+
+        // 全域初始狀態
+        const INITIAL_GAME_STATE = {
+            version: "1.2.0",
+            currentScreen: "MAIN_MENU",
+            notifications: [],
+            player: {
+                name: "芙莉蓮", level: 1, exp: 0, nextLevelExp: 100, 
+                hp: 150, maxHp: 150, mp: 200, maxMp: 200, gold: 800,
+                stats: { str: 10, vit: 15, int: 35, agi: 20 },
+                equipment: { weapon: null, armor: null, accessory: null },
+                skills: ["attack"] 
+            },
+            inventory: [ { uid: generateUid(), id: "potion_hp", quantity: 5 } ], 
+            storage: [],
+            unlockedRegions: ["town", "nature"],
+            quests: { accepted: [], completed: [] },
+            activeBattle: null,
+            // 💡 新增：追蹤玩家看過哪些劇情，避免重複觸發
+            viewedStories: [],
+            activeStory: null
+        };
+
+        const GameContext = createContext(null);
+
+        // ==========================================
+        // 系統管理核心 (Managers)
+        // ==========================================
+        function GameProvider({ children }) {
+            const [state, setState] = useState(INITIAL_GAME_STATE);
+
+            // 通知管理器
+            const NotificationManager = useMemo(() => ({
+                add: (message, type = "info") => {
+                    const id = Date.now() + Math.random();
+                    setState(prev => ({ ...prev, notifications: [...prev.notifications, { id, message, type }] }));
+                    setTimeout(() => setState(prev => ({ ...prev, notifications: prev.notifications.filter(n => n.id !== id) })), 3000);
+                }
+            }), []);
+
+            // 畫面切換管理器
+            const ScreenManager = useMemo(() => ({
+                navigate: (screenName) => setState(prev => ({ ...prev, currentScreen: screenName }))
+            }), []);
+
+            // 存檔管理器
+            const SaveManager = useMemo(() => ({
+                saveGame: () => {
+                    localStorage.setItem("Frieren_rpg_save", JSON.stringify(state));
+                    NotificationManager.add("進度保存成功", "success");
+                },
+                loadGame: () => {
+                    const saved = localStorage.getItem("Frieren_rpg_save");
+                    if (saved) {
+                        try {
+                            const parsed = JSON.parse(saved);
+                            setState({ ...INITIAL_GAME_STATE, ...parsed, currentScreen: "TOWN", notifications: [] });
+                            NotificationManager.add("讀取成功", "success");
+                            return true;
+                        } catch (e) { NotificationManager.add("存檔毀損", "error"); return false; }
+                    }
+                    NotificationManager.add("找不到存檔", "error");
+                    return false;
+                }
+            }), [state, NotificationManager]);
+
+            // 物品與背包管理器 (加入魔法書學習系統)
+            const InventoryManager = useMemo(() => ({
+                useItem: (uid) => {
+                    setState(prev => {
+                        const invItem = prev.inventory.find(i => i.uid === uid);
+                        if (!invItem) return prev;
+                        const itemBase = GAME_ITEMS[invItem.id];
+                        let newInv = [...prev.inventory];
+                        let newPlayer = { ...prev.player };
+
+                        if (itemBase.type === "consumable") {
+                            // 📖 魔法書學習邏輯
+                            if (itemBase.effect === "learn") {
+                                if (newPlayer.skills && newPlayer.skills.includes(itemBase.val)) {
+                                    setTimeout(() => NotificationManager.add(`你已經學會 [${itemBase.name}] 了，無需重複研讀！`, "error"), 0);
+                                    return prev;
+                                }
+                                newPlayer.skills = [...(newPlayer.skills || []), itemBase.val];
+                                invItem.quantity -= 1;
+                                if (invItem.quantity <= 0) newInv = newInv.filter(i => i.uid !== uid);
+                                setTimeout(() => NotificationManager.add(`📖 研讀成功！你掌握了新魔法：${itemBase.name}`, "success"), 0);
+                            } 
+                            // 🧪 一般藥水邏輯
+                            else if (itemBase.effect === "heal_hp") {
+                                invItem.quantity -= 1;
+                                if (invItem.quantity <= 0) newInv = newInv.filter(i => i.uid !== uid);
+                                newPlayer.hp = Math.min(newPlayer.maxHp, newPlayer.hp + itemBase.val);
+                                setTimeout(() => NotificationManager.add(`恢復了 ${itemBase.val} HP`, "success"), 0);
+                            }
+                        } else if (["weapon", "armor", "accessory"].includes(itemBase.type)) {
+                            const slot = itemBase.type;
+                            if (newPlayer.equipment[slot]) newPlayer.equipment[slot].isEquipped = false;
+                            newPlayer.equipment[slot] = invItem;
+                            invItem.isEquipped = true;
+                            setTimeout(() => NotificationManager.add(`裝備了 [${itemBase.name}]`, "success"), 0);
+                        }
+                        return { ...prev, player: newPlayer, inventory: newInv };
+                    });
+                },
+                unequipItem: (slot) => {
+                    setState(prev => {
+                        if (!prev.player.equipment[slot]) return prev;
+                        let newPlayer = { ...prev.player };
+                        newPlayer.equipment[slot].isEquipped = false;
+                        newPlayer.equipment[slot] = null;
+                        setTimeout(() => NotificationManager.add(`卸下了裝備`, "info"), 0);
+                        return { ...prev, player: newPlayer };
+                    });
+                }
+            }), [NotificationManager]);
+
+            // 城鎮管理器 (買賣、強化、休息)
+            const TownManager = useMemo(() => ({
+                buyItem: (itemId) => {
+                    const item = GAME_ITEMS[itemId];
+                    setState(prev => {
+                        if (prev.player.gold >= item.cost) {
+                            let newInv = [...prev.inventory];
+                            if (item.type === "consumable" || item.type === "material") {
+                                const exist = newInv.find(i => i.id === itemId);
+                                if (exist) exist.quantity += 1; else newInv.push({ uid: generateUid(), id: itemId, quantity: 1 });
+                            } else {
+                                newInv.push({ uid: generateUid(), id: itemId, quantity: 1, upgradeLevel: 0, isEquipped: false });
+                            }
+                            setTimeout(() => NotificationManager.add(`購買了 [${item.name}]`, "success"), 0);
+                            return { ...prev, player: { ...prev.player, gold: prev.player.gold - item.cost }, inventory: newInv };
+                        } else {
+                            setTimeout(() => NotificationManager.add("金幣不足", "error"), 0);
+                            return prev;
+                        }
+                    });
+                },
+                sellItem: (uid) => {
+                    setState(prev => {
+                        const invItem = prev.inventory.find(i => i.uid === uid);
+                        if (!invItem || invItem.isEquipped) return prev;
+                        const itemBase = GAME_ITEMS[invItem.id];
+                        const sellPrice = Math.floor(itemBase.cost * 0.4);
+                        let newInv = [...prev.inventory];
+                        if (itemBase.type === "consumable" || itemBase.type === "material") {
+                            invItem.quantity -= 1;
+                            if (invItem.quantity <= 0) newInv = newInv.filter(i => i.uid !== uid);
+                        } else {
+                            newInv = newInv.filter(i => i.uid !== uid);
+                        }
+                        setTimeout(() => NotificationManager.add(`售出獲得 ${sellPrice} G`, "info"), 0);
+                        return { ...prev, player: { ...prev.player, gold: prev.player.gold + sellPrice }, inventory: newInv };
+                    });
+                },
+                upgradeEquipment: (uid) => {
+                    setState(prev => {
+                        const target = prev.inventory.find(i => i.uid === uid) || Object.values(prev.player.equipment).find(e => e?.uid === uid);
+                        if (!target || target.upgradeLevel >= 10) return prev;
+                        const cost = 100 * (target.upgradeLevel + 1);
+                        if (prev.player.gold < cost) {
+                            setTimeout(() => NotificationManager.add("強化金幣不足", "error"), 0); return prev;
+                        }
+                        const successRate = 100 - (target.upgradeLevel * 10);
+                        const isSuccess = (Math.random() * 100) <= successRate;
+                        let newPlayer = { ...prev.player, gold: prev.player.gold - cost };
+                        if (isSuccess) {
+                            target.upgradeLevel += 1;
+                            setTimeout(() => NotificationManager.add(`強化成功！目前 +${target.upgradeLevel}`, "success"), 0);
+                        } else {
+                            setTimeout(() => NotificationManager.add("強化失敗！裝備完好無損", "error"), 0);
+                        }
+                        return { ...prev, player: newPlayer, inventory: [...prev.inventory] };
+                    });
+                },
+                rest: () => {
+                    setState(prev => {
+                        if (prev.player.gold >= 10) {
+                            setTimeout(() => NotificationManager.add("在酒館休息，恢復了全部狀態", "success"), 0);
+                            return { ...prev, player: { ...prev.player, hp: prev.player.maxHp, mp: prev.player.maxMp, gold: prev.player.gold - 10 } };
+                        } else {
+                            setTimeout(() => NotificationManager.add("金幣不足", "error"), 0); return prev;
+                        }
+                    });
+                }
+            }), [NotificationManager]);
+
+            // 任務管理器
+            const QuestManager = useMemo(() => ({
+                acceptQuest: (questId) => {
+                    setState(prev => {
+                        if (prev.quests.accepted.find(q => q.id === questId)) return prev;
+                        setTimeout(() => NotificationManager.add("接取了新任務！", "info"), 0);
+                        return { ...prev, quests: { ...prev.quests, accepted: [...prev.quests.accepted, { id: questId, progress: 0 }] } };
+                    });
+                },
+                submitQuest: (questId) => {
+                    setState(prev => {
+                        const qInfo = prev.quests.accepted.find(q => q.id === questId);
+                        const dbQuest = QUEST_DB.find(q => q.id === questId);
+                        if (!qInfo || !dbQuest) return prev;
+
+                        let canSubmit = false;
+                        let newInv = [...prev.inventory];
+                        
+                        if (dbQuest.type === "collect") {
+                            const item = newInv.find(i => i.id === dbQuest.targetId);
+                            if (item && item.quantity >= dbQuest.req) {
+                                item.quantity -= dbQuest.req;
+                                if (item.quantity <= 0) newInv = newInv.filter(i => i.uid !== item.uid);
+                                canSubmit = true;
+                            } else {
+                                setTimeout(() => NotificationManager.add("收集材料不足！", "error"), 0);
+                                return prev;
+                            }
+                        } else {
+                            canSubmit = qInfo.progress >= dbQuest.req;
+                        }
+
+                        if (canSubmit) {
+                            let p = { ...prev.player };
+                            p.gold += dbQuest.gold;
+                            p.exp += dbQuest.exp;
+                            
+                            // 簡易升級檢查
+                            if (p.exp >= p.nextLevelExp) {
+                                p.level += 1; p.exp -= p.nextLevelExp; p.nextLevelExp = Math.floor(p.nextLevelExp * 1.5);
+                                p.maxHp += 20; p.maxMp += 15; p.hp = p.maxHp; p.mp = p.maxMp;
+                                p.stats.str += 3; p.stats.vit += 3; p.stats.int += 5;
+                                setTimeout(() => NotificationManager.add(`LEVEL UP! 升級至 Lv.${p.level}`, "success"), 500);
+                            }
+
+                            setTimeout(() => NotificationManager.add(`任務完成！獲得 ${dbQuest.gold}G, ${dbQuest.exp}EXP`, "success"), 0);
+                            return { 
+                                ...prev, player: p, inventory: newInv,
+                                quests: { accepted: prev.quests.accepted.filter(q => q.id !== questId), completed: [...prev.quests.completed, questId] }
+                            };
+                        }
+                        return prev;
+                    });
+                },
+                updateProgress: (type, targetValue) => {
+                    setState(prev => {
+                        let updated = false;
+                        let newAccepted = prev.quests.accepted.map(q => {
+                            const dbQuest = QUEST_DB.find(db => db.id === q.id);
+                            if (dbQuest.type === type && (dbQuest.targetId === targetValue || dbQuest.targetRegion === targetValue)) {
+                                if (q.progress < dbQuest.req) {
+                                    updated = true;
+                                    return { ...q, progress: q.progress + 1 };
+                                }
+                            }
+                            return q;
+                        });
+                        if (updated) setTimeout(() => NotificationManager.add("任務進度更新！", "info"), 0);
+                        return updated ? { ...prev, quests: { ...prev.quests, accepted: newAccepted } } : prev;
+                    });
+                }
+            }), [NotificationManager]);
+
+            // 🎲 生活系統與突發事件管理器 (Random Events)
+            const LifeSystemManager = useMemo(() => ({
+                performAction: (regionId, actionType) => {
+                    setState(prev => {
+                        if (prev.player.mp < 10) {
+                            setTimeout(() => NotificationManager.add("MP 不足，無法行動", "error"), 0); return prev;
+                        }
+                        
+                        let newPlayer = { ...prev.player, mp: prev.player.mp - 10 };
+                        let newInv = [...prev.inventory];
+                        const node = MAP_NODES.find(n => n.id === regionId);
+                        
+                        // 🎲 當玩家選擇「探索」時觸發機率事件
+                        if (actionType === "explore") {
+                            const eventRoll = Math.random();
+                            
+                            if (eventRoll < 0.15) {
+                                // 15% 機率：商隊遇襲
+                                newPlayer.gold += 200; newPlayer.exp += 100;
+                                setTimeout(() => NotificationManager.add("🛡️【突發事件】你出手解救了被魔物包圍的商隊！獲得 200G 與 100EXP", "success"), 0);
+                            } else if (eventRoll < 0.3) {
+                                // 15% 機率：空間裂縫
+                                newPlayer.hp = Math.floor(newPlayer.hp * 0.5);
+                                newInv.push({ uid: generateUid(), id: "acc_ancient_core", quantity: 1, upgradeLevel: 0, isEquipped: false });
+                                setTimeout(() => NotificationManager.add("🌌【突發事件】誤觸古代空間裂縫！HP 慘遭減半，但你在亂流中抓到了稀有飾品『古代核心』！", "error"), 0);
+                            } else if (eventRoll < 0.45) {
+                                // 15% 機率：魔法書掉落
+                                const books = ["bk_fire", "bk_heal"];
+                                const dropBook = books[Math.floor(Math.random() * books.length)];
+                                const exist = newInv.find(i => i.id === dropBook);
+                                if (exist) exist.quantity += 1; else newInv.push({ uid: generateUid(), id: dropBook, quantity: 1 });
+                                setTimeout(() => NotificationManager.add(`📖【突發事件】你在遺跡角落的白骨上，發現了 [${GAME_ITEMS[dropBook].name}]！`, "success"), 0);
+                            } else if (eventRoll < 0.65) {
+                                // 20% 機率：魔物暴走 (強制進入小怪戰鬥)
+                                setTimeout(() => NotificationManager.add("⚠️【突發事件】遭遇魔物暴走！準備戰鬥！", "error"), 0);
+                                setTimeout(() => {
+                                    setState(curr => ({ 
+                                        ...curr, 
+                                        activeBattle: { enemy: { ...ENEMIES[regionId === "town" || regionId === "nature" ? "mob_skeleton" : "mob_bandit"] }, logs: [`⚠️ 突發事件：遭遇魔物暴走！`], turnCount: 1 }, 
+                                        currentScreen: "BATTLE" 
+                                    }));
+                                }, 800);
+                            } else {
+                                // 35% 機率：平安探索 (獲得少量金幣)
+                                const foundGold = Math.floor(Math.random() * 50) + 20;
+                                newPlayer.gold += foundGold;
+                                setTimeout(() => NotificationManager.add(`探索平安結束，你在廢墟中找到了 ${foundGold}G`, "info"), 0);
+                            }
+                            setTimeout(() => QuestManager.updateProgress("explore", regionId), 100);
+                        } 
+                        // 採集與釣魚維持原樣
+                        else if (actionType === "gather" || actionType === "fish") {
+                            const targetItem = node.gatherItem || "mat_herb";
+                            const exist = newInv.find(i => i.id === targetItem);
+                            if (exist) exist.quantity += 1; else newInv.push({ uid: generateUid(), id: targetItem, quantity: 1 });
+                            setTimeout(() => NotificationManager.add(`順利獲得了 [${GAME_ITEMS[targetItem].name}]`, "success"), 0);
+                            setTimeout(() => QuestManager.updateProgress("collect", targetItem), 100);
+                        }
+
+                        // 檢查升級 (突發事件也可能給經驗值導致升級)
+                        if (newPlayer.exp >= newPlayer.nextLevelExp) {
+                            newPlayer.level += 1; newPlayer.exp -= newPlayer.nextLevelExp; newPlayer.nextLevelExp = Math.floor(newPlayer.nextLevelExp * 1.5);
+                            newPlayer.maxHp += 20; newPlayer.maxMp += 15; newPlayer.hp = newPlayer.maxHp; newPlayer.mp = newPlayer.maxMp;
+                            newPlayer.stats.str += 3; newPlayer.stats.vit += 3; newPlayer.stats.int += 5;
+                            setTimeout(() => NotificationManager.add(`🌟 LEVEL UP！等級提升至 Lv.${newPlayer.level}！`, "success"), 1500);
+                        }
+
+                        return { ...prev, player: newPlayer, inventory: newInv };
+                    });
+                }
+            }), [NotificationManager, QuestManager]);
+
+            // 📖 劇情系統管理器
+            const StoryManager = useMemo(() => ({
+                playStory: (storyId, onComplete) => {
+                    setState(prev => {
+                        // 如果已經看過這段劇情，直接跳過並執行後續動作
+                        if (prev.viewedStories && prev.viewedStories.includes(storyId)) {
+                            if (onComplete) setTimeout(onComplete, 0);
+                            return prev;
+                        }
+                        return {
+                            ...prev,
+                            activeStory: { id: storyId, lines: STORY_DB[storyId], currentIndex: 0, onComplete },
+                            viewedStories: [...(prev.viewedStories || []), storyId]
+                        };
+                    });
+                },
+                nextLine: () => {
+                    setState(prev => {
+                        if (!prev.activeStory) return prev;
+                        const nextIndex = prev.activeStory.currentIndex + 1;
+                        // 劇情結束
+                        if (nextIndex >= prev.activeStory.lines.length) {
+                            if (prev.activeStory.onComplete) setTimeout(prev.activeStory.onComplete, 0);
+                            return { ...prev, activeStory: null };
+                        }
+                        // 下一句對話
+                        return { ...prev, activeStory: { ...prev.activeStory, currentIndex: nextIndex } };
+                    });
+                }
+            }), []);
+
+            // 戰鬥系統管理器 (整合戰前劇情觸發)
+            const BattleManager = useMemo(() => ({
+                startBattle: (enemyId) => {
+                    const baseEnemy = ENEMIES[enemyId];
+                    if (!baseEnemy) return;
+
+                    const startActualBattle = () => {
+                        let initialLogs = [`⚠️ 遭遇敵方 [${baseEnemy.name}]！戰鬥開始！`];
+                        if (baseEnemy.introText) initialLogs.push(`💬 ${baseEnemy.name}: 「${baseEnemy.introText}」`);
+                        setState(prev => ({
+                            ...prev,
+                            activeBattle: { enemy: { ...baseEnemy }, logs: initialLogs, turnCount: 1 },
+                            currentScreen: "BATTLE"
+                        }));
+                    };
+
+                    // 💡 檢查是否有戰前專屬劇情，有的話先播劇情，播完才進戰鬥
+                    const storyId = enemyId + "_pre";
+                    if (STORY_DB[storyId]) {
+                        StoryManager.playStory(storyId, startActualBattle);
+                    } else {
+                        startActualBattle();
+                    }
+                },
+                executeTurn: (actionType) => {
+                    setState(prev => {
+                        if (!prev.activeBattle || prev.player.hp <= 0 || prev.activeBattle.enemy.hp <= 0) return prev;
+                        let enemy = { ...prev.activeBattle.enemy };
+                        let player = { ...prev.player };
+                        let logs = [...prev.activeBattle.logs];
+                        let turnCount = prev.activeBattle.turnCount;
+
+                        const getBonus = (slot, stat) => {
+                            if (!player.equipment[slot]) return 0;
+                            return (GAME_ITEMS[player.equipment[slot].id].statBonus[stat] || 0) + (player.equipment[slot].upgradeLevel * 2);
+                        };
+                        let playerAtk = player.stats.str + getBonus("weapon", "atk") + getBonus("accessory", "atk");
+                        let playerDef = player.stats.vit + getBonus("armor", "def") + getBonus("accessory", "def");
+                        let playerInt = player.stats.int + getBonus("weapon", "int") + getBonus("accessory", "int");
+
+                        if (actionType === "attack") {
+                            let dmg = Math.max(5, playerAtk - Math.floor(enemy.atk * 0.1) + Math.floor(Math.random() * 5));
+                            enemy.hp = Math.max(0, enemy.hp - dmg);
+                            logs.push(`⚔️ 第 ${turnCount} 回合：你揮舞武器，對 [${enemy.name}] 造成 ${dmg} 點物理傷害。`);
+                        } else if (actionType === "fireball") {
+                            if (player.mp >= 20) {
+                                player.mp -= 20;
+                                let dmg = Math.max(15, playerInt * 2.5 + Math.floor(Math.random() * 15));
+                                enemy.hp = Math.max(0, enemy.hp - dmg);
+                                logs.push(`🔥 第 ${turnCount} 回合：詠唱『火球術』！造成 ${dmg} 點魔法傷害。`);
+                            } else {
+                                setTimeout(() => NotificationManager.add("MP 不足！無法施放", "error"), 0); return prev;
+                            }
+                        } else if (actionType === "heal") {
+                            if (player.mp >= 15) {
+                                player.mp -= 15;
+                                let healAmt = 50 + Math.floor(playerInt * 2);
+                                player.hp = Math.min(player.maxHp, player.hp + healAmt);
+                                logs.push(`✨ 第 ${turnCount} 回合：施放『治癒術』，恢復了 ${healAmt} 點 HP。`);
+                            } else {
+                                setTimeout(() => NotificationManager.add("MP 不足！無法施放", "error"), 0); return prev;
+                            }
+                        }
+
+                        if (enemy.hp <= 0) {
+                            player.gold += enemy.goldReward;
+                            player.exp += enemy.expReward;
+                            logs.push(`🏆 討伐成功！獲得 ${enemy.goldReward}G 與 ${enemy.expReward} EXP。`);
+                            player.hp = player.maxHp;
+                            player.mp = player.maxMp;
+                            logs.push(`✨ 旅途的祝福：戰鬥結束後，HP 與 MP 已完全恢復。`);
+
+                            setTimeout(() => QuestManager.updateProgress("kill", enemy.id), 100);
+
+                            let newRegions = [...prev.unlockedRegions];
+                            if (enemy.title.includes("BOSS")) {
+                                const mapNodeIndex = MAP_NODES.findIndex(n => n.bossId === enemy.id);
+                                if (mapNodeIndex !== -1 && mapNodeIndex + 1 < MAP_NODES.length) {
+                                    const nextRegion = MAP_NODES[mapNodeIndex + 1].id;
+                                    if (!newRegions.includes(nextRegion)) {
+                                        newRegions.push(nextRegion);
+                                        setTimeout(() => NotificationManager.add(`解鎖新界域：${MAP_NODES[mapNodeIndex+1].title}`, "success"), 1500);
+                                    }
+                                }
+                            }
+
+                            if (player.exp >= player.nextLevelExp) {
+                                player.level += 1; player.exp -= player.nextLevelExp; player.nextLevelExp = Math.floor(player.nextLevelExp * 1.5);
+                                player.maxHp += 20; player.maxMp += 15; player.hp = player.maxHp; player.mp = player.maxMp;
+                                player.stats.str += 3; player.stats.vit += 3; player.stats.int += 5;
+                                logs.push(`🌟 LEVEL UP！突破界限，等級提升至 Lv.${player.level}！`);
+                            }
+
+                            setTimeout(() => { setState(p => ({ ...p, activeBattle: null, currentScreen: "MAP" })); }, 3500);
+                            return { ...prev, player, unlockedRegions: newRegions, activeBattle: { enemy, logs, turnCount } };
+                        }
+
+                        let isUlt = enemy.ultRate && (turnCount % 3 === 0 || Math.random() < enemy.ultRate); 
+                        let enemyDmgMult = isUlt ? 2.5 : 1; 
+                        let dmgToPlayer = Math.max(1, Math.floor(enemy.atk * enemyDmgMult) - Math.floor(playerDef * 0.5) + Math.floor(Math.random() * 5));
+                        
+                        player.hp = Math.max(0, player.hp - dmgToPlayer);
+                        
+                        if (isUlt) {
+                            logs.push(`☠️ 【致命警告】[${enemy.name}] 釋放了專屬絕技『${enemy.ultName}』！對你造成了 ${dmgToPlayer} 點毀滅性傷害！`);
+                        } else {
+                            logs.push(`💥 [${enemy.name}] 發動猛攻，對你造成 ${dmgToPlayer} 點傷害。`);
+                        }
+
+                        if (player.hp <= 0) {
+                            logs.push(`💀 你的視野逐漸被深淵吞噬...被保命法陣緊急傳送回城鎮。`);
+                            player.hp = Math.floor(player.maxHp * 0.2); 
+                            setTimeout(() => { setState(p => ({ ...p, activeBattle: null, currentScreen: "TOWN" })); }, 3000);
+                        }
+
+                        return { ...prev, player, activeBattle: { enemy, logs, turnCount: turnCount + 1 } };
+                    });
+                },
+                escape: () => {
+                    setState(prev => ({ ...prev, activeBattle: null, currentScreen: "MAP" }));
+                    setTimeout(() => NotificationManager.add("你施展了瞬步，從戰鬥中撤退了！", "info"), 0);
+                }
+            }), [NotificationManager, QuestManager, StoryManager]);
+
+            return (
+                <GameContext.Provider value={{ state, ScreenManager, SaveManager, NotificationManager, InventoryManager, TownManager, BattleManager, QuestManager, LifeSystemManager, StoryManager }}>
+                    {children}
+                </GameContext.Provider>
+            );
+        }
+
+        function useGame() { return useContext(GameContext); }
+
+        
+        // ==========================================
+        // UI 畫面層 (Screens)
+        // ==========================================
+        
+        // ✨ 環境特效：全域魔法粒子
+        function MagicParticles() {
+            const particles = useMemo(() => Array.from({ length: 25 }).map((_, i) => ({
+                id: i,
+                left: `${Math.random() * 100}%`,
+                top: `${Math.random() * 100}%`,
+                animationDuration: `${Math.random() * 5 + 4}s`,
+                animationDelay: `${Math.random() * 5}s`,
+                opacity: Math.random() * 0.4 + 0.1,
+                size: Math.random() * 2 + 1
+            })), []);
+
+            return (
+                <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden mix-blend-screen">
+                    {particles.map(p => (
+                        <div key={p.id} className="absolute bg-gold rounded-full animate-float"
+                             style={{ 
+                                 width: `${p.size}px`, height: `${p.size}px`,
+                                 left: p.left, top: p.top, 
+                                 animationDuration: p.animationDuration, animationDelay: p.animationDelay, 
+                                 opacity: p.opacity, boxShadow: '0 0 10px #d4af37' 
+                             }}>
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        // 主框架佈局
+        function MainLayout() {
+            const { state } = useGame();
+            
+            const renderScreen = () => {
+                switch(state.currentScreen) {
+                    case "MAIN_MENU": return <MainMenuScreen />;
+                    case "TOWN":      return <TownScreen />;
+                    case "MAP":       return <MapScreen />;
+                    case "BATTLE":    return <BattleScreen />;
+                    default:          return <MainMenuScreen />;
+                }
+            };
+
+            return (
+                <div className="w-screen h-screen parchment-bg text-parchment flex flex-col justify-between select-none relative overflow-hidden">
+                    <MagicParticles />
+                    <div className="flex-1 w-full relative z-10 overflow-hidden">{renderScreen()}</div>
+                    <StoryOverlay />
+                    <NotificationOverlay />
+                </div>
+            );
+        }
+
+        // 📖 視覺小說級劇情對話浮層
+        function StoryOverlay() {
+            const { state, StoryManager } = useGame();
+            const activeStory = state.activeStory;
+            
+            if (!activeStory) return null;
+            
+            const currentLine = activeStory.lines[activeStory.currentIndex];
+            const isFrieren = currentLine.speaker.includes("Frieren") || currentLine.speaker.includes("芙莉蓮");
+            
+            return (
+                <div className="absolute inset-0 z-[100] flex flex-col justify-end items-center pb-12 bg-black/50 backdrop-blur-[2px] animate-fade-in" onClick={StoryManager.nextLine}>
+                    <div className="w-full max-w-4xl px-4 cursor-pointer transform transition-all duration-200 hover:scale-[1.01]">
+                        <div className={`text-xl font-bold mb-2 drop-shadow-md ${isFrieren ? 'text-blue-300 ml-4' : 'text-red-400 ml-4'}`}>
+                            {currentLine.speaker}
+                        </div>
+                        <div className="bg-black/85 border-2 border-gold/50 rounded-lg p-6 md:p-8 min-h-[140px] shadow-[0_0_30px_rgba(212,175,55,0.2)] relative">
+                            <p className="text-xl md:text-2xl text-parchment-light leading-relaxed tracking-widest font-noto">
+                                {currentLine.text}
+                            </p>
+                            <div className="absolute bottom-4 right-6 text-gold animate-bounce text-xl">
+                                <i className="fa-solid fa-caret-down"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // 💾 主選單與存檔系統完整版
+        function MainMenuScreen() {
+            const { ScreenManager, SaveManager, StoryManager, NotificationManager } = useGame();
+            const [hasSave, setHasSave] = useState(false);
+            const [saveInfo, setSaveInfo] = useState("");
+
+            useEffect(() => {
+                const saved = localStorage.getItem("Frieren_rpg_save");
+                if (saved) {
+                    setHasSave(true);
+                    try {
+                        const parsed = JSON.parse(saved);
+                        setSaveInfo(`Lv.${parsed.player.level} ${parsed.player.name} | 金幣: ${parsed.player.gold}G`);
+                    } catch(e) {}
+                }
+            }, []);
+
+            const handleDelete = () => {
+                if (window.confirm("⚠️ 警告：這將徹底消除你的魔法印記(刪除存檔)，且無法恢復。確定要繼續嗎？")) {
+                    localStorage.removeItem("Frieren_rpg_save");
+                    setHasSave(false);
+                    NotificationManager.add("存檔已徹底抹除。", "info");
+                }
+            };
+
+            return (
+                <div className="h-full flex flex-col justify-center items-center animate-fade-in relative">
+                    <div className="text-center mb-10">
+                        <h1 className="font-cinzel text-6xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-gold-light via-gold to-gold-dark drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)] hover:scale-105 transition-transform duration-500 cursor-default">芙麗蓮</h1>
+                        <p className="font-header tracking-[0.6em] text-gold/80 mt-3 pl-[0.6em] text-lg">魔法紀元幻想RPG</p>
+                    </div>
+                    
+                    <div className="w-full max-w-sm flex flex-col gap-4 px-4">
+                        <button onClick={() => StoryManager.playStory("intro", () => ScreenManager.navigate("TOWN"))} className="w-full py-4 bg-gold/10 border-2 border-gold/40 text-gold-light font-bold rounded hover:bg-gold/20 hover:scale-105 transition-all shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+                            <i className="fa-solid fa-sparkles mr-2"></i>開啟新紀元 (New Game)
+                        </button>
+                        
+                        {hasSave ? (
+                            <div className="flex flex-col gap-2 animate-fade-in">
+                                <button onClick={() => SaveManager.loadGame()} className="w-full py-4 bg-blue-900/30 border-2 border-blue-500/40 text-blue-200 font-bold rounded hover:bg-blue-900/50 hover:scale-105 transition-all shadow-[0_0_15px_rgba(59,130,246,0.2)]">
+                                    <i className="fa-solid fa-book-journal-whills mr-2"></i>延續旅程 ({saveInfo})
+                                </button>
+                                <button onClick={handleDelete} className="w-full py-2 bg-red-950/40 border border-red-800/50 text-red-400 text-sm font-bold rounded hover:bg-red-900/60 transition-colors">
+                                    <i className="fa-solid fa-trash-can mr-2"></i>抹除存檔
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="text-center text-sm text-parchment/40 py-4 border border-dashed border-parchment/20 rounded">
+                                尚未發現存檔印記
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="absolute bottom-6 text-xs text-parchment/30 font-cinzel tracking-widest">
+                        v1.3.0 - ERA OF Frieren
+                    </div>
+                </div>
+            );
+        }
+
+        // 2. 城鎮介面 (完整版)
+        function TownScreen() {
+            const { ScreenManager, SaveManager } = useGame();
+            const [activeTab, setActiveTab] = useState("tavern");
+
+            return (
+                <div className="h-full w-full flex flex-col md:flex-row p-4 gap-4 animate-fade-in">
+                    <PlayerStatusPanel />
+                    <div className="flex-1 flex flex-col gap-4 bg-black/40 border border-gold/20 p-4 rounded shadow-inner-dark">
+                        <div className="flex gap-2 border-b border-gold/20 pb-2">
+                            {['tavern', 'shop', 'blacksmith'].map(tab => (
+                                <button key={tab} onClick={() => setActiveTab(tab)} 
+                                    className={`px-4 py-2 rounded text-sm font-bold transition-colors ${activeTab === tab ? 'bg-gold/20 text-gold-light border border-gold/50' : 'text-parchment/60 hover:text-parchment'}`}>
+                                    {tab === 'tavern' ? '🍺 酒館/任務' : tab === 'shop' ? '🏪 異界商店' : '🛠 鐵匠舖'}
+                                </button>
+                            ))}
+                            <div className="flex-1"></div>
+                            <button onClick={() => ScreenManager.navigate("MAP")} className="px-5 py-2 bg-amber-900/40 border border-gold text-gold text-sm font-bold rounded hover:bg-amber-900/60 transition-colors">🗺️ 出征界域</button>
+                            <button onClick={SaveManager.saveGame} className="px-4 py-2 bg-black/60 border border-parchment/30 text-sm rounded hover:bg-black/80">💾 存檔</button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto">
+                            {activeTab === 'tavern' && <TavernView />}
+                            {activeTab === 'shop' && <ShopView />}
+                            {activeTab === 'blacksmith' && <BlacksmithView />}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function PlayerStatusPanel() {
+            const { state, InventoryManager } = useGame();
+            const { player, inventory } = state;
+            const getEquipName = (slot) => {
+                const eq = player.equipment[slot];
+                if (!eq) return "無";
+                return `${GAME_ITEMS[eq.id].name} ${eq.upgradeLevel > 0 ? `+${eq.upgradeLevel}` : ''}`;
+            };
+
+            return (
+                <div className="w-full md:w-80 bg-black/60 border border-gold/20 rounded p-4 flex flex-col shadow-inner-dark">
+                    <h2 className="text-xl font-bold text-gold-light mb-1">{player.name}</h2>
+                    <div className="text-xs text-parchment/60 mb-3 font-cinzel">LV {player.level} (EXP: {player.exp}/{player.nextLevelExp})</div>
+                    
+                    <div className="space-y-2 mb-4">
+                        <div className="text-[11px] flex justify-between font-bold"><span>HP</span><span>{player.hp} / {player.maxHp}</span></div>
+                        <div className="w-full bg-black/60 h-2 rounded overflow-hidden"><div className="bg-red-900/80 h-full transition-all" style={{width:`${(player.hp/player.maxHp)*100}%`}}></div></div>
+                        <div className="text-[11px] flex justify-between font-bold"><span>MP</span><span>{player.mp} / {player.maxMp}</span></div>
+                        <div className="w-full bg-black/60 h-2 rounded overflow-hidden"><div className="bg-blue-900/80 h-full transition-all" style={{width:`${(player.mp/player.maxMp)*100}%`}}></div></div>
+                    </div>
+                    
+                    <div className="text-xs mb-4 space-y-1">
+                        <div className="flex justify-between border border-gold/10 p-1 bg-black/30 items-center">
+                            <span>武器</span><span className="text-gold-light">{getEquipName("weapon")}</span>
+                            {player.equipment.weapon && <button onClick={()=>InventoryManager.unequipItem("weapon")} className="text-red-400 text-[10px] ml-2">卸下</button>}
+                        </div>
+                        <div className="flex justify-between border border-gold/10 p-1 bg-black/30 items-center">
+                            <span>防具</span><span className="text-gold-light">{getEquipName("armor")}</span>
+                            {player.equipment.armor && <button onClick={()=>InventoryManager.unequipItem("armor")} className="text-red-400 text-[10px] ml-2">卸下</button>}
+                        </div>
+                    </div>
+                    
+                    <div className="flex-1 overflow-y-auto border-t border-gold/20 pt-2">
+                        <div className="text-xs text-gold mb-2 font-bold"><i className="fa-solid fa-briefcase mr-1"></i>行囊清單</div>
+                        {inventory.filter(i => !i.isEquipped).map(inv => (
+                            <div key={inv.uid} className="bg-black/40 border border-gold/10 p-2 mb-1 flex justify-between items-center text-xs hover:border-gold/30 transition-colors">
+                                <span>{GAME_ITEMS[inv.id].name} {inv.upgradeLevel > 0 ? `+${inv.upgradeLevel}` : ''} <span className="text-gold">{inv.quantity > 1 ? `x${inv.quantity}` : ''}</span></span>
+                                <button onClick={() => InventoryManager.useItem(inv.uid)} className="px-2 py-1 bg-gold/10 border border-gold/30 rounded text-[10px] hover:bg-gold/20">使用/裝備</button>
+                            </div>
+                        ))}
+                        {inventory.filter(i => !i.isEquipped).length === 0 && <div className="text-xs text-parchment/40 text-center mt-4">行囊空空如也</div>}
+                    </div>
+                    <div className="mt-3 pt-2 border-t border-gold/20 text-right text-gold font-bold"><i className="fa-solid fa-coins mr-1"></i>金幣: {player.gold} G</div>
+                </div>
+            );
+        }
+
+        function TavernView() {
+            const { state, TownManager, QuestManager } = useGame();
+            const { accepted, completed } = state.quests;
+
+            return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-full">
+                    <div className="space-y-4 overflow-y-auto pr-2">
+                        <div className="p-4 bg-black/50 border border-gold/20 rounded shadow-inner-dark">
+                            <h3 className="text-gold-light font-bold mb-2 text-lg"><i className="fa-solid fa-beer-mug-empty mr-2"></i>冒險者酒館</h3>
+                            <button onClick={TownManager.rest} className="px-4 py-2 bg-emerald-950/40 border border-emerald-600/50 text-emerald-300 rounded text-sm w-full font-bold hover:bg-emerald-900/60 transition-colors">
+                                <i className="fa-solid fa-bed mr-2"></i>花費 10G 休息 (恢復 HP / MP)
+                            </button>
+                        </div>
+                        <div className="p-4 bg-black/50 border border-gold/20 rounded shadow-inner-dark">
+                            <h3 className="text-gold-light font-bold mb-2"><i className="fa-solid fa-scroll mr-2"></i>進行中的任務</h3>
+                            {accepted.length === 0 && <div className="text-sm text-parchment/50">目前沒有進行中的任務。</div>}
+                            {accepted.map(qInfo => {
+                                const db = QUEST_DB.find(d => d.id === qInfo.id);
+                                let isDone = false;
+                                if (db.type === "collect") {
+                                    const item = state.inventory.find(i => i.id === db.targetId);
+                                    isDone = item && item.quantity >= db.req;
+                                } else {
+                                    isDone = qInfo.progress >= db.req;
+                                }
+                                
+                                return (
+                                    <div key={qInfo.id} className="p-2 mb-2 border border-gold/20 bg-black/40 text-sm flex flex-col gap-2 rounded">
+                                        <div><span className="font-bold text-gold">{db.title}</span> - <span className="text-parchment/80 text-[11px]">{db.desc}</span></div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-xs text-parchment/60 font-bold">進度: {db.type==="collect" ? '收集' : qInfo.progress} / {db.req}</span>
+                                            <button onClick={() => QuestManager.submitQuest(qInfo.id)} disabled={!isDone}
+                                                className={`px-3 py-1 rounded text-xs font-bold transition-colors ${isDone ? 'bg-green-900/50 text-green-300 border border-green-500 hover:bg-green-800/60' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}`}>
+                                                {isDone ? '回報領獎' : '未完成'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    
+                    <div className="p-4 bg-black/50 border border-gold/20 rounded shadow-inner-dark overflow-y-auto">
+                        <h3 className="text-gold-light font-bold mb-2"><i className="fa-solid fa-clipboard-list mr-2"></i>懸賞佈告欄 (可接取)</h3>
+                        <div className="space-y-2">
+                            {QUEST_DB.filter(q => !completed.includes(q.id) && !accepted.find(a => a.id === q.id)).map(q => (
+                                <div key={q.id} className="p-3 border border-gold/10 bg-black/30 text-sm flex flex-col gap-2 rounded hover:border-gold/30 transition-colors">
+                                    <div className="flex justify-between items-center"><span className="font-bold text-parchment-light">{q.title}</span><span className="text-gold text-xs font-bold">{q.gold}G / {q.exp}EXP</span></div>
+                                    <div className="text-xs text-parchment/70">{q.desc}</div>
+                                    <button onClick={() => QuestManager.acceptQuest(q.id)} className="px-2 py-1 bg-blue-900/40 border border-blue-500/30 text-blue-300 rounded text-xs self-end font-bold hover:bg-blue-900/60 transition-colors">接取任務</button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function ShopView() {
+            const { state, TownManager } = useGame();
+            return (
+                <div className="grid grid-cols-2 gap-4 h-full">
+                    <div className="space-y-2 overflow-y-auto pr-2">
+                        <h3 className="text-gold text-sm font-bold border-b border-gold/20 pb-2 sticky top-0 bg-black/80 z-10">商品清單</h3>
+                        {Object.values(GAME_ITEMS).filter(i => i.type !== "material").map(item => (
+                            <div key={item.id} className="flex justify-between items-center bg-black/40 p-3 border border-gold/10 text-sm hover:border-gold/30 transition-colors rounded">
+                                <div><div className="text-gold-light font-bold">{item.name}</div><div className="text-[10px] text-parchment/60">{item.desc}</div></div>
+                                <button onClick={() => TownManager.buyItem(item.id)} className="px-3 py-1 bg-gold/10 border border-gold/30 rounded font-bold hover:bg-gold/20 text-gold whitespace-nowrap">{item.cost} G</button>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="space-y-2 overflow-y-auto pr-2">
+                        <h3 className="text-gold text-sm font-bold border-b border-gold/20 pb-2 sticky top-0 bg-black/80 z-10">你的行囊 (點擊售出)</h3>
+                        {state.inventory.filter(i => !i.isEquipped).map(inv => (
+                            <div key={inv.uid} className="flex justify-between items-center bg-black/40 p-3 border border-gold/10 text-sm hover:border-red-900/50 transition-colors rounded">
+                                <span>{GAME_ITEMS[inv.id].name} <span className="text-gold">{inv.quantity > 1 ? `x${inv.quantity}` : ''}</span></span>
+                                <button onClick={() => TownManager.sellItem(inv.uid)} className="px-3 py-1 bg-red-900/30 border border-red-500/30 text-red-300 rounded text-xs hover:bg-red-900/60">賣出</button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function BlacksmithView() {
+            const { state, TownManager } = useGame();
+            const equippableItems = state.inventory.filter(i => !i.isEquipped && ["weapon", "armor", "accessory"].includes(GAME_ITEMS[i.id].type));
+            
+            return (
+                <div className="p-4 bg-black/50 border border-gold/20 rounded h-full overflow-y-auto shadow-inner-dark">
+                    <h3 className="text-gold-light font-bold mb-2 text-lg"><i className="fa-solid fa-hammer mr-2"></i>鐵匠舖</h3>
+                    <p className="text-sm text-parchment/70 mb-4 bg-black/30 p-2 rounded border border-gold/10">花費金幣強化裝備。強化等級越高，成功率越低，但不爆裝。<br/>(請先將裝備從身上卸下放回行囊，才能進行強化)</p>
+                    <div className="space-y-2">
+                        {equippableItems.map(inv => {
+                            const item = GAME_ITEMS[inv.id];
+                            const cost = 100 * (inv.upgradeLevel + 1);
+                            const rate = 100 - (inv.upgradeLevel * 10);
+                            return (
+                                <div key={inv.uid} className="flex justify-between items-center bg-black/60 p-3 border border-gold/30 text-sm rounded hover:bg-black/40">
+                                    <div>
+                                        <span className="text-gold-light font-bold text-base">{item.name} {inv.upgradeLevel > 0 ? <span className="text-orange-400">+{inv.upgradeLevel}</span> : ''}</span>
+                                        <div className="text-[10px] text-parchment/50 mt-1">基礎加成: {JSON.stringify(item.statBonus)}</div>
+                                    </div>
+                                    <button onClick={() => TownManager.upgradeEquipment(inv.uid)} 
+                                        className="px-4 py-2 bg-orange-900/40 border border-orange-500/50 text-orange-200 rounded font-bold hover:bg-orange-900/60 transition-colors">
+                                        強化 ({cost}G / 成功率 {rate}%)
+                                    </button>
+                                </div>
+                            );
+                        })}
+                        {equippableItems.length === 0 && <div className="text-sm text-parchment/50 text-center py-10 border border-dashed border-gold/20 rounded">包包裡沒有可以強化的裝備。</div>}
+                    </div>
+                </div>
+            );
+        }
+
+        // 3. 地圖介面 (視覺化節點 + 戰鬥連接)
+        function MapScreen() {
+            // 💡 這裡把 BattleManager 抓進來了
+            const { state, ScreenManager, LifeSystemManager, BattleManager } = useGame();
+            const [selectedNode, setSelectedNode] = useState(null);
+
+            const handleNodeClick = (node) => {
+                if (!state.unlockedRegions.includes(node.id)) return;
+                if (node.id === "town") ScreenManager.navigate("TOWN");
+                else setSelectedNode(node);
+            };
+
+            return (
+                <div className="h-full w-full relative flex flex-col items-center p-6 animate-fade-in">
+                    <div className="w-full flex justify-between items-center mb-4 max-w-[800px]">
+                        <h2 className="text-2xl font-bold text-gold-light font-cinzel tracking-widest">WORLD MAP</h2>
+                        <button onClick={() => ScreenManager.navigate("TOWN")} className="px-6 py-2 border border-parchment/30 bg-black/60 rounded hover:bg-black/80 hover:border-gold/50 transition-colors">返回城鎮</button>
+                    </div>
+                    
+                    <div className="relative w-full max-w-[800px] h-[500px] bg-black/60 border-2 border-gold/30 rounded-lg overflow-hidden shadow-[0_0_20px_rgba(212,175,55,0.1)]">
+                        <div className="absolute inset-0 opacity-20 pointer-events-none" style={{backgroundImage: 'radial-gradient(circle at center, #d4af37 0%, transparent 70%)'}}></div>
+                        
+                        {MAP_NODES.map(node => {
+                            const isUnlocked = state.unlockedRegions.includes(node.id);
+                            return (
+                                <div key={node.id} 
+                                    className={`absolute w-32 -ml-16 text-center transform transition-all duration-300 ${isUnlocked ? 'opacity-100 hover:scale-110 cursor-pointer' : 'opacity-30 grayscale cursor-not-allowed'}`}
+                                    style={{ left: `${node.x}%`, top: `${node.y}%` }}
+                                    onClick={() => handleNodeClick(node)}>
+                                    <div className={`w-8 h-8 mx-auto rounded-full mb-2 border-2 flex items-center justify-center bg-black ${isUnlocked ? 'border-gold shadow-[0_0_15px_#d4af37]' : 'border-gray-600'}`}>
+                                        {node.id === "town" ? "🏠" : "⚔️"}
+                                    </div>
+                                    <div className={`text-sm font-bold bg-black/60 px-2 py-1 rounded inline-block border ${isUnlocked ? 'text-gold-light border-gold/30' : 'text-gray-400 border-transparent'}`}>{node.title}</div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* 行動選單 Modal */}
+                    {selectedNode && (
+                        <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center">
+                            <div className="bg-black/90 border border-gold/50 p-6 rounded-lg w-80 text-center shadow-[0_0_15px_rgba(212,175,55,0.3)] animate-fade-in">
+                                <h3 className="text-xl font-bold text-gold-light mb-2">{selectedNode.title}</h3>
+                                <p className="text-sm text-parchment/70 mb-6">{selectedNode.desc}</p>
+                                
+                                <div className="space-y-3">
+                                    <button onClick={() => { LifeSystemManager.performAction(selectedNode.id, 'explore'); setSelectedNode(null); }} className="w-full py-3 bg-blue-900/40 border border-blue-500/50 text-blue-200 rounded font-bold hover:bg-blue-900/60 transition-colors"><i className="fa-solid fa-magnifying-glass mr-2"></i>消耗 10 MP 探索區域</button>
+                                    
+                                    {selectedNode.gatherItem === 'mat_fish' ? (
+                                        <button onClick={() => { LifeSystemManager.performAction(selectedNode.id, 'fish'); setSelectedNode(null); }} className="w-full py-3 bg-cyan-900/40 border border-cyan-500/50 text-cyan-200 rounded font-bold hover:bg-cyan-900/60 transition-colors"><i className="fa-solid fa-fish mr-2"></i>消耗 10 MP 釣魚</button>
+                                    ) : (
+                                        <button onClick={() => { LifeSystemManager.performAction(selectedNode.id, 'gather'); setSelectedNode(null); }} className="w-full py-3 bg-emerald-900/40 border border-emerald-500/50 text-emerald-200 rounded font-bold hover:bg-emerald-900/60 transition-colors"><i className="fa-solid fa-leaf mr-2"></i>消耗 10 MP 採集素材</button>
+                                    )}
+                                    
+                                    {/* 💡 這裡把原本的 alert 換成真正的 startBattle 函數了！ */}
+                                    <button onClick={() => { BattleManager.startBattle(selectedNode.bossId); setSelectedNode(null); }} className="w-full py-3 bg-red-900/40 border border-red-500/50 text-red-200 rounded font-bold hover:bg-red-900/60 transition-colors"><i className="fa-solid fa-skull mr-2"></i>挑戰區域 BOSS</button>
+                                </div>
+                                
+                                <button onClick={() => setSelectedNode(null)} className="mt-6 text-sm text-parchment/50 hover:text-parchment transition-colors"><i className="fa-solid fa-xmark mr-1"></i>取消返回</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // 4. 戰鬥介面 (毛玻璃特效與漸層血條版)
+        function BattleScreen() {
+            const { state, BattleManager } = useGame();
+            const { player, activeBattle } = state;
+            const logEndRef = useRef(null);
+
+            useEffect(() => { logEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [activeBattle?.logs]);
+
+            if (!activeBattle) return null;
+            const { enemy, logs } = activeBattle;
+
+            const SKILL_INFO = {
+                "attack": { name: "近戰攻擊", icon: "fa-sword", cost: "0 MP", color: "bg-neutral-800/80 border-neutral-500 text-white hover:bg-neutral-700" },
+                "fireball": { name: "火球術", icon: "fa-fire", cost: "20 MP", color: "bg-orange-900/80 border-orange-500 text-orange-200 hover:bg-orange-800" },
+                "heal": { name: "治癒術", icon: "fa-hand-holding-medical", cost: "15 MP", color: "bg-emerald-900/80 border-emerald-500 text-emerald-200 hover:bg-emerald-800" }
+            };
+
+            return (
+                <div className="h-full w-full flex flex-col p-4 md:p-8 max-w-5xl mx-auto gap-5 animate-fade-in relative z-10">
+                    {/* 頂部：雙方狀態面板 */}
+                    <div className="flex flex-col md:flex-row justify-between gap-6 md:gap-10 mb-2">
+                        {/* 玩家狀態 */}
+                        <div className="flex-1 glass-panel p-5 rounded-xl border-t-4 border-t-blue-500/50">
+                            <h3 className="text-blue-300 font-bold mb-4 text-xl tracking-widest"><i className="fa-solid fa-user-astronaut mr-3"></i>{player.name}</h3>
+                            <div className="space-y-4">
+                                <div>
+                                    <div className="text-sm flex justify-between font-bold text-parchment/90 mb-1"><span>HP</span><span className="text-red-200">{player.hp} / {player.maxHp}</span></div>
+                                    <div className="w-full bg-black/80 h-3.5 rounded-full overflow-hidden border border-red-900/60 shadow-inner"><div className="bg-gradient-to-r from-red-900 to-red-500 h-full transition-all duration-500" style={{width:`${(player.hp/player.maxHp)*100}%`}}></div></div>
+                                </div>
+                                <div>
+                                    <div className="text-sm flex justify-between font-bold text-parchment/90 mb-1"><span>MP</span><span className="text-blue-200">{player.mp} / {player.maxMp}</span></div>
+                                    <div className="w-full bg-black/80 h-3.5 rounded-full overflow-hidden border border-blue-900/60 shadow-inner"><div className="bg-gradient-to-r from-blue-900 to-blue-500 h-full transition-all duration-500" style={{width:`${(player.mp/player.maxMp)*100}%`}}></div></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* VS 標誌 (帶有呼吸發光效果) */}
+                        <div className="hidden md:flex flex-col justify-center items-center">
+                            <div className="font-cinzel text-5xl text-gold font-black animate-pulse-glow text-glow">VS</div>
+                        </div>
+
+                        {/* 敵方狀態 (帶有浮動效果) */}
+                        <div className="flex-1 glass-panel p-5 rounded-xl border-t-4 border-t-red-500/50 animate-float">
+                            <h3 className="text-red-400 font-bold mb-4 text-xl tracking-widest flex items-center">
+                                <i className="fa-solid fa-dragon mr-3"></i>{enemy.name}
+                                <span className="text-[10px] bg-red-950/80 text-red-100 px-2 py-1 rounded ml-3 border border-red-600">{enemy.title}</span>
+                            </h3>
+                            <div className="space-y-4">
+                                <div>
+                                    <div className="text-sm flex justify-between font-bold text-parchment/90 mb-1"><span>BOSS HP</span><span className="text-red-300">{enemy.hp} / {enemy.maxHp}</span></div>
+                                    <div className="w-full bg-black/80 h-3.5 rounded-full overflow-hidden border border-red-900/60 shadow-inner"><div className="bg-gradient-to-r from-red-950 to-red-500 h-full transition-all duration-500" style={{width:`${(enemy.hp/enemy.maxHp)*100}%`}}></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 中間：戰鬥日誌 (圓角與平滑捲動) */}
+                    <div className="flex-1 glass-panel border border-gold/30 p-5 rounded-xl overflow-y-auto text-sm md:text-base space-y-3 font-noto tracking-wide scroll-smooth">
+                        {logs.map((log, i) => {
+                            let logStyle = 'border-gray-500 text-parchment/80';
+                            if (log.includes('揮舞') || log.includes('火球') || log.includes('治癒')) logStyle = 'border-blue-500 bg-blue-900/20 text-blue-100';
+                            else if (log.includes('☠️ 【致命警告】')) logStyle = 'border-red-500 bg-red-950 text-red-100 font-bold animate-pulse shadow-[inset_0_0_15px_rgba(220,38,38,0.6)]';
+                            else if (log.includes('💥') || log.includes('💀')) logStyle = 'border-red-500 bg-red-900/20 text-red-200';
+                            else if (log.includes('💬')) logStyle = 'border-purple-500 bg-purple-900/30 text-purple-100 italic font-bold';
+                            else if (log.includes('🏆') || log.includes('LEVEL') || log.includes('✨')) logStyle = 'border-gold bg-gold/20 text-gold-light font-bold text-glow';
+                            
+                            return <div key={i} className={`border-l-4 pl-4 py-2.5 rounded-r-md transition-all ${logStyle}`}>{log}</div>;
+                        })}
+                        <div ref={logEndRef} />
+                    </div>
+
+                    {/* 底部：動態生成技能按鈕 (加入陰影與點擊回饋) */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {player.skills.map(skillId => {
+                            const info = SKILL_INFO[skillId];
+                            if (!info) return null;
+                            return (
+                                <button key={skillId} disabled={player.hp <= 0 || enemy.hp <= 0} onClick={() => BattleManager.executeTurn(skillId)} 
+                                    className={`p-4 border-2 rounded-xl font-bold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg active:scale-95 flex flex-col items-center justify-center ${info.color}`}>
+                                    <div className="flex items-center"><i className={`fa-solid ${info.icon} mr-2 text-lg`}></i>{info.name}</div>
+                                    {info.cost !== "0 MP" && <span className="text-xs opacity-90 mt-1">{info.cost}</span>}
+                                </button>
+                            );
+                        })}
+                        <button disabled={player.hp <= 0 || enemy.hp <= 0} onClick={BattleManager.escape} className="p-4 bg-stone-900/80 border-2 border-stone-600 rounded-xl text-stone-300 font-bold hover:bg-stone-800 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg active:scale-95 flex items-center justify-center">
+                            <i className="fa-solid fa-person-running mr-2 text-lg"></i>戰術撤退
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // 通知浮層
+        function NotificationOverlay() {
+            const { state } = useGame();
+            return (
+                <div className="absolute top-4 right-4 z-[999] flex flex-col gap-2 w-64 pointer-events-none">
+                    {state.notifications.map(n => (
+                        <div key={n.id} className={`p-3 rounded text-xs border animate-fade-in shadow-xl ${n.type==='success'?'bg-emerald-950/90 border-emerald-500 text-emerald-200':n.type==='error'?'bg-red-950/90 border-red-500 text-red-200':'bg-stone-900/90 border-gold/50 text-gold'}`}>
+                            {n.message}
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        // 啟動 React
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<GameProvider><MainLayout /></GameProvider>);
+    </script>
+</body>
+</html>
